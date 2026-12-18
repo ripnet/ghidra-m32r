@@ -157,13 +157,13 @@ FP_ADDRESS:	rel					is	rel16	[ rel = rel16 + 0x80c000; ] { export &:4 rel; }
 }
 
 :ADDX	Rdest, Rsrc				is op1=0 & Rdest; op3=9 & Rsrc {
+	# fixed: result and carry-out use the incoming C bit
+	local cin:4 = zext($(C));
 	local tmp = Rdest + Rsrc;
-	#local tmp2 = tmp + zext($(C_flag));
-	local tmp2 = tmp + zext($(C));
-	#$(C_flag) = (carry(Rdest, Rsrc) | carry(tmp, tmp2));
-	$(C) = (carry(Rdest, Rsrc) | carry(tmp, tmp2));
-	CBR = zext(carry(Rdest, Rsrc) | carry(tmp, tmp2));
-	Rdest = Rdest + Rsrc + CBR;
+	local cout = carry(Rdest, Rsrc) | carry(tmp, cin);
+	Rdest = tmp + cin;
+	$(C) = cout;
+	CBR = zext(cout);
 }
 
 :AND	Rdest, Rsrc				is op1=0 & Rdest; op3=12 & Rsrc {
@@ -615,12 +615,14 @@ FP_ADDRESS:	rel					is	rel16	[ rel = rel16 + 0x80c000; ] { export &:4 rel; }
 	Rdest = Rdest - Rsrc;
 }
 
-:SUBX	Rdest, Rsrc		is op1=0 & Rdest; op3=1 & Rsrc { #fix
-	# This is incorrect and needs to have C flag added for borrow
-	Rdest = Rdest - Rsrc;
-	#$(C_flag) = sborrow(Rdest, Rsrc);
-	$(C) = sborrow(Rdest, Rsrc);
-	CBR = zext(sborrow(Rdest, Rsrc));
+:SUBX	Rdest, Rsrc		is op1=0 & Rdest; op3=1 & Rsrc {
+	# fixed: subtract with incoming borrow, C = unsigned borrow out
+	local bin:4 = zext($(C));
+	local tmp = Rdest - Rsrc;
+	local bout = (Rdest < Rsrc) | (tmp < bin);
+	Rdest = tmp - bin;
+	$(C) = bout;
+	CBR = zext(bout);
 }
 
 :TRAP	"#"op4					is op12=0x10; op3=15 & op4 {
